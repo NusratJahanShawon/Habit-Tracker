@@ -2,7 +2,18 @@
   "use strict";
 
   var STORAGE_KEY = "habitTrackerData";
+  var THEME_KEY = "habitTrackerTheme";
   var DOW_LABELS = ["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"];
+
+  var THEME_PRESETS = [
+    { id: "default", label: "Midnight", dots: ["#0f1524", "#171f33", "#22d3a8"] },
+    { id: "ocean", label: "Ocean", dots: ["#003135", "#024950", "#0fa4af"] },
+    { id: "sunset", label: "Sunset", dots: ["#1a1023", "#2a1633", "#ff7849"] },
+    { id: "forest", label: "Forest", dots: ["#0d1b12", "#14261a", "#4caf6d"] },
+    { id: "slate", label: "Slate", dots: ["#14161a", "#1c1f26", "#6c8cff"] },
+    { id: "light", label: "Light", dots: ["#eef1f8", "#ffffff", "#1aa37a"] }
+  ];
+  var MAX_BG_DIMENSION = 1600;
 
   /* ---------- State ---------- */
   var data = loadData();
@@ -10,6 +21,7 @@
   viewDate.setDate(1);
   var editingHabitId = null;
   var charts = { daily: null, weekly: null, donut: null };
+  var theme = loadTheme();
 
   /* ---------- Persistence ---------- */
   function loadData() {
@@ -22,6 +34,18 @@
 
   function saveData() {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+  }
+
+  function loadTheme() {
+    try {
+      var raw = localStorage.getItem(THEME_KEY);
+      if (raw) return JSON.parse(raw);
+    } catch (e) { /* ignore corrupt data */ }
+    return { palette: "default", bgImage: null };
+  }
+
+  function saveTheme() {
+    localStorage.setItem(THEME_KEY, JSON.stringify(theme));
   }
 
   function uid() {
@@ -69,7 +93,17 @@
     emojiToggleBtn: document.getElementById("emojiToggleBtn"),
     emojiPicker: document.getElementById("emojiPicker"),
     emojiGrid: document.getElementById("emojiGrid"),
-    emojiSearchInput: document.getElementById("emojiSearchInput")
+    emojiSearchInput: document.getElementById("emojiSearchInput"),
+    bgLayer: document.getElementById("bgLayer"),
+    themeBtn: document.getElementById("themeBtn"),
+    themeModal: document.getElementById("themeModal"),
+    closeThemeBtn: document.getElementById("closeThemeBtn"),
+    paletteGrid: document.getElementById("paletteGrid"),
+    bgNoneBtn: document.getElementById("bgNoneBtn"),
+    bgPreviewWrap: document.getElementById("bgPreviewWrap"),
+    bgPreviewImg: document.getElementById("bgPreviewImg"),
+    bgUploadBtn: document.getElementById("bgUploadBtn"),
+    bgFileInput: document.getElementById("bgFileInput")
   };
 
   /* ---------- Emoji picker ---------- */
@@ -256,6 +290,106 @@
   document.addEventListener("click", function () { closeEmojiPicker(); });
   document.addEventListener("keydown", function (e) {
     if (e.key === "Escape") closeEmojiPicker();
+  });
+
+  /* ---------- Theme ---------- */
+  function applyTheme() {
+    if (theme.palette && theme.palette !== "default") {
+      document.documentElement.setAttribute("data-theme", theme.palette);
+    } else {
+      document.documentElement.removeAttribute("data-theme");
+    }
+
+    if (theme.bgImage) {
+      document.body.classList.add("has-bg-image");
+      el.bgLayer.style.backgroundImage =
+        "linear-gradient(rgba(0,0,0,0.55), rgba(0,0,0,0.55)), url('" + theme.bgImage + "')";
+    } else {
+      document.body.classList.remove("has-bg-image");
+      el.bgLayer.style.backgroundImage = "none";
+    }
+  }
+
+  function renderPaletteGrid() {
+    el.paletteGrid.innerHTML = "";
+    THEME_PRESETS.forEach(function (preset) {
+      var btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "palette-swatch" + (theme.palette === preset.id ? " selected" : "");
+      var dotsHtml = preset.dots.map(function (c) {
+        return '<span style="background:' + c + '"></span>';
+      }).join("");
+      btn.innerHTML = '<span class="palette-dots">' + dotsHtml + '</span><span class="palette-swatch-label">' + preset.label + '</span>';
+      btn.addEventListener("click", function () {
+        theme.palette = preset.id;
+        saveTheme();
+        applyTheme();
+        renderPaletteGrid();
+      });
+      el.paletteGrid.appendChild(btn);
+    });
+  }
+
+  function renderBgPreview() {
+    if (theme.bgImage) {
+      el.bgPreviewImg.src = theme.bgImage;
+      el.bgPreviewWrap.hidden = false;
+    } else {
+      el.bgPreviewWrap.hidden = true;
+    }
+  }
+
+  function openThemeModal() {
+    renderPaletteGrid();
+    renderBgPreview();
+    el.themeModal.hidden = false;
+  }
+
+  function closeThemeModal() {
+    el.themeModal.hidden = true;
+  }
+
+  el.themeBtn.addEventListener("click", openThemeModal);
+  el.closeThemeBtn.addEventListener("click", closeThemeModal);
+  el.themeModal.addEventListener("click", function (e) {
+    if (e.target === el.themeModal) closeThemeModal();
+  });
+
+  el.bgNoneBtn.addEventListener("click", function () {
+    theme.bgImage = null;
+    saveTheme();
+    applyTheme();
+    renderBgPreview();
+  });
+
+  el.bgUploadBtn.addEventListener("click", function () {
+    el.bgFileInput.click();
+  });
+
+  el.bgFileInput.addEventListener("change", function () {
+    var file = el.bgFileInput.files && el.bgFileInput.files[0];
+    if (!file) return;
+
+    var reader = new FileReader();
+    reader.onload = function () {
+      var img = new Image();
+      img.onload = function () {
+        var scale = Math.min(1, MAX_BG_DIMENSION / Math.max(img.width, img.height));
+        var canvas = document.createElement("canvas");
+        canvas.width = Math.round(img.width * scale);
+        canvas.height = Math.round(img.height * scale);
+        var ctx = canvas.getContext("2d");
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+
+        theme.bgImage = canvas.toDataURL("image/jpeg", 0.82);
+        saveTheme();
+        applyTheme();
+        renderBgPreview();
+        el.bgFileInput.value = "";
+      };
+      img.src = reader.result;
+    };
+    reader.readAsDataURL(file);
   });
 
   /* ---------- Modal ---------- */
@@ -556,5 +690,6 @@
   }
 
   /* ---------- Init ---------- */
+  applyTheme();
   render();
 })();

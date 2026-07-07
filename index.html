@@ -7,6 +7,7 @@
 <link rel="stylesheet" href="css/styles.css" />
 </head>
 <body>
+  <div id="bgLayer" class="bg-layer"></div>
   <div class="app">
 
     <header class="topbar">
@@ -24,6 +25,7 @@
         <button id="nextMonth" class="icon-btn" title="Next month">&#8594;</button>
       </div>
 
+      <button id="themeBtn" class="icon-btn theme-btn" title="Theme settings">&#127912;</button>
       <button id="addHabitBtn" class="primary-btn">+ Add Habit</button>
     </header>
 
@@ -123,6 +125,34 @@
         <div class="modal-actions-right">
           <button id="cancelHabitBtn" class="ghost-btn">Cancel</button>
           <button id="saveHabitBtn" class="primary-btn">Save</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Theme modal -->
+  <div id="themeModal" class="modal-overlay" hidden>
+    <div class="modal theme-modal">
+      <h2>Theme</h2>
+
+      <label class="field-label">Color palette</label>
+      <div id="paletteGrid" class="palette-grid"></div>
+
+      <label class="field-label">Background</label>
+      <div class="bg-options">
+        <button type="button" id="bgNoneBtn" class="bg-none-swatch" title="No background image">None</button>
+        <div id="bgPreviewWrap" class="bg-preview-wrap" hidden>
+          <img id="bgPreviewImg" class="bg-preview-img" alt="Background preview" />
+        </div>
+        <button type="button" id="bgUploadBtn" class="ghost-btn">Upload image&hellip;</button>
+        <input type="file" id="bgFileInput" accept="image/*" hidden />
+      </div>
+      <p class="field-hint">Uploaded images are resized and stored only in this browser.</p>
+
+      <div class="modal-actions">
+        <div></div>
+        <div class="modal-actions-right">
+          <button id="closeThemeBtn" class="primary-btn">Done</button>
         </div>
       </div>
     </div>
